@@ -4,10 +4,17 @@
   "description": "",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "start": "tsx src/index.ts",
+    "track": "tsx src/cli.ts"
   },
-  "dependencies": {},
+  "dependencies": {
+    "dotenv": "^18.0.8",
+    "instagram-private-api": "^1.46.1"
+  },
   "devDependencies": {
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
   "private": true
