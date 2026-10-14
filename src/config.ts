@@ -9,6 +9,9 @@ function readInt(value: string | undefined, fallback: number): number {
 export const config = {
   instagramUsername: process.env.INSTAGRAM_USERNAME ?? '',
   instagramPassword: process.env.INSTAGRAM_PASSWORD ?? '',
+  instagramSessionId: process.env.INSTAGRAM_SESSIONID ?? '',
+  instagramDsUserId: process.env.INSTAGRAM_DS_USER_ID ?? '',
+  instagramCsrfToken: process.env.INSTAGRAM_CSRFTOKEN ?? '',
   checkIntervalMs: readInt(process.env.CHECK_INTERVAL_MS, 120_000),
   maxFollowingPages: readInt(process.env.MAX_FOLLOWING_PAGES, 50),
   dataDir: path.resolve(process.cwd(), 'data'),

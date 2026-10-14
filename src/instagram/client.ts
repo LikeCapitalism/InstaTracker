@@ -3,6 +3,10 @@ import path from 'path';
 import { IgApiClient, IgCheckpointError, IgLoginTwoFactorRequiredError } from 'instagram-private-api';
 import { config } from '../config';
 
+const CURRENT_APP_VERSION = '449.0.0.52.84';
+const CURRENT_APP_VERSION_CODE = '1079242191';
+const CURRENT_BLOKS_VERSION_ID = '799db3e387d7a21a19c72918b8698b6cd28a1516ade363792c100ed45a0f9f0b';
+
 let clientPromise: Promise<IgApiClient> | null = null;
 
 function ensureDataDir(): void {
@@ -12,21 +16,32 @@ function ensureDataDir(): void {
   }
 }
 
-async function createClient(): Promise<IgApiClient> {
-  if (!config.instagramUsername || !config.instagramPassword) {
-    throw new Error('INSTAGRAM_USERNAME and INSTAGRAM_PASSWORD must be set in .env');
+function applyCurrentAppVersion(ig: IgApiClient): void {
+  Object.assign(ig.state.constants, {
+    APP_VERSION: CURRENT_APP_VERSION,
+    APP_VERSION_CODE: CURRENT_APP_VERSION_CODE,
+    BLOKS_VERSION_ID: CURRENT_BLOKS_VERSION_ID,
+  });
+}
+
+async function loginWithSessionCookie(ig: IgApiClient): Promise<void> {
+  const host = 'https://i.instagram.com/';
+  ig.state.cookieJar.setCookie(`sessionid=${config.instagramSessionId}; Path=/; Domain=i.instagram.com`, host);
+  ig.state.cookieJar.setCookie(`ds_user_id=${config.instagramDsUserId}; Path=/; Domain=i.instagram.com`, host);
+  if (config.instagramCsrfToken) {
+    ig.state.cookieJar.setCookie(`csrftoken=${config.instagramCsrfToken}; Path=/; Domain=i.instagram.com`, host);
   }
 
-  ensureDataDir();
-  const ig = new IgApiClient();
-  ig.state.generateDevice(config.instagramUsername);
-
-  if (fs.existsSync(config.sessionFile)) {
-    const saved = JSON.parse(fs.readFileSync(config.sessionFile, 'utf-8'));
-    await ig.state.deserialize(saved);
-    return ig;
+  try {
+    await ig.account.currentUser();
+  } catch (error) {
+    throw new Error(
+      'Instagram rejected the session cookie (it may have expired). Log into instagram.com again and copy a fresh sessionid/ds_user_id.',
+    );
   }
+}
 
+async function loginWithPassword(ig: IgApiClient): Promise<void> {
   try {
     await ig.account.login(config.instagramUsername, config.instagramPassword);
   } catch (error) {
@@ -40,9 +55,31 @@ async function createClient(): Promise<IgApiClient> {
     }
     throw error;
   }
+}
+
+async function createClient(): Promise<IgApiClient> {
+  ensureDataDir();
+  const ig = new IgApiClient();
+  ig.state.generateDevice(config.instagramUsername || config.instagramDsUserId || 'instatracker');
+  applyCurrentAppVersion(ig);
+
+  if (fs.existsSync(config.sessionFile)) {
+    const saved = JSON.parse(fs.readFileSync(config.sessionFile, 'utf-8'));
+    await ig.state.deserialize(saved);
+    return ig;
+  }
+
+  if (config.instagramSessionId && config.instagramDsUserId) {
+    await loginWithSessionCookie(ig);
+  } else if (config.instagramUsername && config.instagramPassword) {
+    await loginWithPassword(ig);
+  } else {
+    throw new Error(
+      'Set INSTAGRAM_SESSIONID and INSTAGRAM_DS_USER_ID (recommended), or INSTAGRAM_USERNAME and INSTAGRAM_PASSWORD, in .env',
+    );
+  }
 
   const serialized = await ig.state.serialize();
-  delete serialized.constants;
   fs.writeFileSync(config.sessionFile, JSON.stringify(serialized));
   return ig;
 }
