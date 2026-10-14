@@ -25,6 +25,13 @@ function applyCurrentAppVersion(ig: IgApiClient): void {
 }
 
 async function loginWithSessionCookie(ig: IgApiClient): Promise<void> {
+  const authorizationData = {
+    ds_user_id: config.instagramDsUserId,
+    sessionid: config.instagramSessionId,
+    should_use_header_over_cookies: true,
+  };
+  ig.state.authorization = `Bearer IGT:2:${Buffer.from(JSON.stringify(authorizationData)).toString('base64')}`;
+
   const host = 'https://i.instagram.com/';
   ig.state.cookieJar.setCookie(`sessionid=${config.instagramSessionId}; Path=/; Domain=i.instagram.com`, host);
   ig.state.cookieJar.setCookie(`ds_user_id=${config.instagramDsUserId}; Path=/; Domain=i.instagram.com`, host);
@@ -35,8 +42,9 @@ async function loginWithSessionCookie(ig: IgApiClient): Promise<void> {
   try {
     await ig.account.currentUser();
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      'Instagram rejected the session cookie (it may have expired). Log into instagram.com again and copy a fresh sessionid/ds_user_id.',
+      `Instagram rejected the session cookie (it may have expired, or ds_user_id doesn't match the sessionid's account): ${message}`,
     );
   }
 }
